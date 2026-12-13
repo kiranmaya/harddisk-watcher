@@ -1,0 +1,9 @@
+/target
+
+# Local telemetry: contains process names and drive serial numbers
+*.db
+*.db-shm
+*.db-wal
+*.csv
+*.log
+config.json
