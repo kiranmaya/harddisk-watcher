@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      # Static C runtime, so the exes run without the Visual C++ Redistributable.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update Rust
+        run: rustup update stable
+      - name: Check the tag matches Cargo.toml
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Package
+        run: |
+          $name = "harddisk-watcher-$env:GITHUB_REF_NAME-windows-x64"
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item target/release/harddisk-watcher-ui.exe, target/release/harddisk-watcher-service.exe, LICENSE, README.md $name
+
+          $meta = cargo metadata --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json
+          $notices = foreach ($p in ($meta.packages | Where-Object source | Sort-Object name)) {
+            "`n===== $($p.name) $($p.version) ($($p.license)) ====="
+            Get-ChildItem (Split-Path $p.manifest_path) -Recurse -File |
+              Where-Object Name -match '^(LICEN[CS]E|COPYING|NOTICE|OFL|UFL)' |
+              ForEach-Object { Get-Content $_.FullName -Raw }
+          }
+          $notices | Set-Content "$name/THIRD-PARTY-LICENSES.txt" -Encoding utf8
+
+          Compress-Archive -Path $name -DestinationPath "$name.zip"
+          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content "$name.zip.sha256" -Encoding ascii
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "harddisk-watcher-$env:GITHUB_REF_NAME-windows-x64.zip"
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --verify-tag --title "HardDisk Watcher $env:GITHUB_REF_NAME" --notes-file .github/release-notes.md

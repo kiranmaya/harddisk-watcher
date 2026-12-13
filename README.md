@@ -32,7 +32,11 @@ In the screenshot above, about 40 minutes of normal use on a real PC, `chrome.ex
 
 ![History tab with minute-by-minute snapshots](docs/screenshots/history.png)
 
-## Getting started
+## Download
+
+**[Get the latest release](https://github.com/kiranmaya/harddisk-watcher/releases/latest)** for Windows 10 or 11 (64-bit). Extract the zip to a folder you will keep, run `harddisk-watcher-ui.exe` and click **Start service**. The files are not code-signed, so Windows SmartScreen may warn you.
+
+## Build from source
 
 You need Windows 10 or 11 (64-bit) and a current stable [Rust toolchain](https://rustup.rs).
 
